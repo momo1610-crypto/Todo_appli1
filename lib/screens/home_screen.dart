@@ -8,6 +8,8 @@ import '../models/todo_item.dart';
 import '../widgets/profile_widget.dart';
 import '../widgets/weather_widget.dart';
 import '../widgets/todo_tile.dart';
+import '../widgets/search_widget.dart';
+import '../widgets/history_widget.dart';
 import '../utils/helpers.dart';
 import 'dart:io';
 
@@ -22,6 +24,8 @@ class _HomeScreenState extends State<HomeScreen> {
   User? _user;
   List<TodoItem> _todos = [];
   bool _isLoading = true;
+  String _searchQuery = '';
+  int _selectedTabIndex = 0;
 
   @override
   void initState() {
@@ -37,6 +41,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _todos = todos;
       _isLoading = false;
     });
+  }
+
+  List<TodoItem> _getCompletedTodos() {
+    return _todos.where((todo) => todo.done).toList();
+  }
+
+  List<TodoItem> _getActiveTodos() {
+    return _todos.where((todo) => !todo.done).toList();
   }
 
   Future<void> _addTodoDialog() async {
@@ -180,17 +192,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _toggleCompleted(TodoItem todo) async {
     final updated = todo.copyWith(done: !todo.done);
     await TodoService.updateTodo(updated);
-    setState(() {
-      final index = _todos.indexWhere((t) => t.todoId == todo.todoId);
-      if (index != -1) _todos[index] = updated;
-    });
+    await _loadData();
   }
 
   Future<void> _deleteTodo(int todoId) async {
     await TodoService.deleteTodo(todoId);
-    setState(() {
-      _todos.removeWhere((t) => t.todoId == todoId);
-    });
+    await _loadData();
   }
 
   Future<void> _editProfileDialog() async {
@@ -296,7 +303,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-
             ListTile(leading: const Icon(Icons.logout), title: const Text('Déconnexion'), onTap: () {
               Navigator.of(context).pop();
               _logout();
@@ -315,27 +321,65 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             const WeatherWidget(),
             const SizedBox(height: 16),
-            Text('Liste des tâches', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (_todos.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: Text('Aucune tâche trouvée. Ajoutez-en une !')),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _selectedTabIndex == 0
+                          ? Theme.of(context).primaryColor
+                          : Colors.grey[300],
+                      foregroundColor: _selectedTabIndex == 0
+                          ? Colors.white
+                          : Colors.black,
+                    ),
+                    onPressed: () => setState(() => _selectedTabIndex = 0),
+                    child: const Text('Recherche'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _selectedTabIndex == 1
+                          ? Theme.of(context).primaryColor
+                          : Colors.grey[300],
+                      foregroundColor: _selectedTabIndex == 1
+                          ? Colors.white
+                          : Colors.black,
+                    ),
+                    onPressed: () => setState(() => _selectedTabIndex = 1),
+                    child: const Text('Historique'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_selectedTabIndex == 0)
+              SearchWidget(
+                searchQuery: _searchQuery,
+                onSearchChanged: (value) => setState(() => _searchQuery = value),
+                todos: _getActiveTodos(),
+                onToggleCompleted: _toggleCompleted,
+                onDelete: _deleteTodo,
+                onEdit: _editTodoDialog,
               )
             else
-              ..._todos.map((todo) => TodoTile(
-                todo: todo,
-                onToggleCompleted: () => _toggleCompleted(todo),
-                onDelete: () => _deleteTodo(todo.todoId!),
-                onEdit: () => _editTodoDialog(todo),
-              )),
+              HistoryWidget(
+                todos: _getCompletedTodos(),
+                onDelete: _deleteTodo,
+                onToggleCompleted: _toggleCompleted,
+                onEdit: _editTodoDialog,
+              ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: _selectedTabIndex == 0
+          ? FloatingActionButton(
         onPressed: _addTodoDialog,
         child: const Icon(Icons.add),
-      ),
+      )
+          : null,
     );
   }
 }
