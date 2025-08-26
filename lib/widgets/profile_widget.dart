@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/user.dart';
 
@@ -11,6 +12,15 @@ class ProfileWidget extends StatelessWidget {
     required this.onEdit,
   });
 
+  ImageProvider? _getImage(String path) {
+    if (path.isEmpty) return null;
+    if (path.startsWith('http')) {
+      return NetworkImage(path);
+    } else {
+      return FileImage(File(path));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -22,7 +32,10 @@ class ProfileWidget extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 36,
-              backgroundImage: NetworkImage(user.profileImageUrl),
+              backgroundImage: _getImage(user.profileImageUrl),
+              child: user.profileImageUrl.isEmpty
+                  ? const Icon(Icons.person, size: 36)
+                  : null,
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -31,7 +44,10 @@ class ProfileWidget extends StatelessWidget {
                 children: [
                   Text(
                     user.username,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
